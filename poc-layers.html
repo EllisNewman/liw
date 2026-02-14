@@ -1370,6 +1370,7 @@
                 name: layer.name,
                 defaultColor: layer.defaultColor,
                 color: layer.color,
+                active: layer.active,
                 ranges: layer.ranges.map((range) => ({
                   start: range.start,
                   end: range.end,
@@ -1381,6 +1382,7 @@
                 id: annotation.id,
                 name: annotation.name,
                 icon: annotation.icon,
+                active: annotation.active,
                 events: annotation.events.map((event) => ({
                   week: event.week,
                   label: event.label,
@@ -1412,7 +1414,7 @@
                 layers.value = state.layers.map((layer) => ({
                   id: layer.id,
                   name: layer.name,
-                  active: false,
+                  active: layer.active,
                   defaultColor: layer.defaultColor,
                   color: layer.color || layer.defaultColor,
                   ranges: Array.isArray(layer.ranges)
@@ -1437,7 +1439,7 @@
                 annotations.value = state.annotations.map((annotation) => ({
                   id: annotation.id,
                   name: annotation.name,
-                  active: false,
+                  active: annotation.active,
                   icon: annotation.icon,
                   events: Array.isArray(annotation.events)
                     ? annotation.events.map((event) => {
@@ -1476,12 +1478,14 @@
           }
 
           function saveState() {
-            try {
-              const state = buildPersistedState();
-              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            } catch (err) {
-              console.error("Failed to save state:", err);
-            }
+            return new Promise(function(){
+              try {
+                const state = buildPersistedState();
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              } catch (err) {
+                console.error("Failed to save state:", err);
+              }
+            });
           }
 
           function loadPersistedState() {
@@ -1702,6 +1706,7 @@
               // 多层级激活模式：简单切换当前层级状态
               layer.active = !layer.active;
             }
+            saveState();
           }
 
           // 切换标注
@@ -1710,6 +1715,7 @@
             if (annotation) {
               annotation.active = !annotation.active;
             }
+            saveState();
           }
 
           // 年龄和周数联动（避免相互 watch 导致的二次修改）
