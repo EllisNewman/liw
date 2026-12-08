@@ -1,0 +1,31 @@
+name: Notify Slack on new issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post issue to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          : "${SLACK_WEBHOOK_URL:?Missing SLACK_WEBHOOK_URL repository secret}"
+
+          jq '{
+            text: ("[LIW ISSUE] " + .repository.full_name + "#" +
+              (.issue.number | tostring) + " · " +
+              (.issue.title | gsub("&"; "&amp;") |
+               gsub("<"; "&lt;") | gsub(">"; "&gt;")) +
+              "\n<" + .issue.html_url + "|打开 Issue>"),
+            unfurl_links: false,
+            unfurl_media: false
+          }' "$GITHUB_EVENT_PATH" |
+          curl --silent --show-error --fail-with-body \
+            -H 'Content-Type: application/json' \
+            --data-binary @- "$SLACK_WEBHOOK_URL"
