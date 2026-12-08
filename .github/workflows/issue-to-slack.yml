@@ -18,7 +18,7 @@ jobs:
           : "${SLACK_WEBHOOK_URL:?Missing SLACK_WEBHOOK_URL repository secret}"
 
           jq '{
-            text: ("[LIW ISSUE] " + .repository.full_name + "#" +
+            text: ("<@U0CPYCLGFUK> [LIW ISSUE] " + .repository.full_name + "#" +
               (.issue.number | tostring) + " · " +
               (.issue.title | gsub("&"; "&amp;") |
                gsub("<"; "&lt;") | gsub(">"; "&gt;")) +
