@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Life in Weeks – PoC</title>
+    <title>Life in Weeks</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -37,10 +37,31 @@
         padding: 24px;
       }
 
-      .shell {
+      #app {
         width: 100%;
         max-width: 1120px;
-        background: linear-gradient(145deg, #0b0c12 0, #050608 60%, #0f1019 100%);
+        min-width: 0;
+      }
+
+      .shell-light {
+        width: 100%;
+        max-width: 1120px;
+        background: linear-gradient(145deg, #f5f7ff 0, #050608 60%, #b9b9bb 100%);
+        border-radius: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        box-shadow:
+          0 18px 60px rgba(0, 0, 0, 0.75),
+          0 0 0 1px rgba(255, 255, 255, 0.02);
+        padding: 20px 22px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .shell-dark {
+        width: 100%;
+        max-width: 1120px;
+        background: linear-gradient(145deg, #12100b 0, #050608 60%, #0f1019 100%);
         border-radius: 24px;
         border: 1px solid rgba(255, 255, 255, 0.05);
         box-shadow:
@@ -56,6 +77,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 16px;
       }
 
@@ -204,12 +226,48 @@
         gap: 8px;
         font-size: 12px;
         color: var(--muted);
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .week-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        margin: 0;
+        font-size: 13px;
+      }
+
+      .week-stats > div {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+
+      .week-stats dt {
+        color: var(--muted);
+      }
+
+      .week-stats dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .week-preview {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
       }
 
       .grid-wrapper {
         position: relative;
         flex: 1;
-        overflow: hidden;
+        overflow-x: auto;
         border-radius: 12px;
         background: radial-gradient(circle at top left, #171b28 0, #05060b 60%);
         border: 1px solid rgba(255, 255, 255, 0.03);
@@ -222,6 +280,8 @@
         display: grid;
         grid-template-columns: repeat(var(--cols), var(--cell-size));
         grid-auto-rows: var(--cell-size);
+        width: max-content;
+        min-width: 100%;
         gap: var(--gap);
         padding: 10px;
         align-content: start;
@@ -229,21 +289,46 @@
       }
 
       .week-cell {
+        display: block;
+        padding: 0;
+        box-shadow: none;
         border-radius: 2px;
         background: var(--future);
         transition:
-          background 160ms ease-out,
-          box-shadow 160ms ease-out;
+          background-color 200ms ease-out,
+          box-shadow 200ms ease-out;
         width: 100%;
         height: 100%;
+        position: relative;
+        cursor: pointer;
       }
 
-      .week-cell.past {
-        background: radial-gradient(circle at top, #4f8df5 0, #3558c8 60%);
+      .week-cell:active {
+        transform: none;
       }
 
-      .week-cell.current {
-        background: radial-gradient(circle at top left, #ffc15a 0, #f39c3c 60%);
+      button:focus-visible {
+        outline: 2px solid #ffd58a;
+        outline-offset: 2px;
+      }
+
+      .week-cell:focus-visible {
+        position: relative;
+        z-index: 1;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      .week-cell.past, .week-color-preview .past {
+        background-color: var(--layer-color, var(--past));
+      }
+
+      .week-cell.current, .week-color-preview .current {
+        background-color: var(--layer-color, #f39c3c);
+        background-image: radial-gradient(circle at top left, #ffc15a 0%, transparent 75%);
         box-shadow: 0 0 0 1px rgba(255, 188, 79, 0.8);
       }
 
@@ -256,256 +341,1868 @@
         padding: 24px 16px;
       }
 
-      .stats {
-        font-size: 13px;
-        color: var(--muted);
+      /* 层级和标注控制面板样式 */
+      .controls-panel {
         display: flex;
         flex-direction: column;
+        gap: 16px;
+        max-height: 600px;
+        overflow-y: auto;
+      }
+
+      .control-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .control-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .control-section-title {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .layer-item,
+      .annotation-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        transition: all 150ms ease-out;
+      }
+
+      .layer-item:hover,
+      .annotation-item:hover {
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.1);
+      }
+
+      .layer-item.active,
+      .annotation-item.active {
+        background: rgba(79, 141, 245, 0.1);
+        border-color: rgba(79, 141, 245, 0.3);
+      }
+
+      .layer-toggle {
+        padding: 0;
+        box-shadow: none;
+        width: 36px;
+        height: 20px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        position: relative;
+        cursor: pointer;
+        transition: all 200ms ease-out;
+        flex-shrink: 0;
+      }
+
+      .layer-toggle.active {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .layer-toggle::after {
+        content: "";
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: white;
+        top: 2px;
+        left: 2px;
+        transition: transform 200ms ease-out;
+      }
+
+      .layer-toggle.active::after {
+        transform: translateX(16px);
+      }
+
+      .annotation-checkbox {
+        padding: 0;
+        box-shadow: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.05);
+        cursor: pointer;
+        position: relative;
+        flex-shrink: 0;
+        transition: all 150ms ease-out;
+      }
+
+      .annotation-checkbox.checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .annotation-checkbox.checked::after {
+        content: "✓";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: white;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .layer-label,
+      .annotation-label {
+        flex: 1;
+        font-size: 13px;
+        color: var(--fg);
+        cursor: pointer;
+      }
+
+      .layer-color-preview {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        flex-shrink: 0;
+      }
+
+      .annotation-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      /* 周格上的标注图标 */
+      .week-cell .annotation-icon-overlay {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      .annotation-icons-stack {
+        display: inline-flex;
+        align-items: center;
+        gap: 1px;
+        white-space: nowrap;
+        font: 10px/1 sans-serif;
+        letter-spacing: normal;
+        text-transform: none;
+      }
+
+      .annotation-icon-overlay {
+        gap: 1px;
+        overflow: hidden;
+      }
+
+      .event-dot {
+        flex: 0 0 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: white;
+        border: 1px solid #101521;
+        box-sizing: border-box;
+      }
+
+      .range-colors {
+        flex-basis: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        font-size: 12px;
+      }
+
+      .layer-item { flex-wrap: wrap; }
+
+      .range-colors span, .week-color-preview {
+        display: inline-flex;
+        align-items: center;
         gap: 4px;
       }
 
-      .stats strong {
-        color: var(--fg);
-        font-weight: 500;
+      .week-color-preview i {
+        width: 14px;
+        height: 14px;
+        border-radius: 2px;
+        background-color: var(--future);
       }
 
-      .callout {
-        margin-top: 8px;
-        font-size: 12px;
+      .week-mark-enter-active,
+      .week-mark-leave-active {
+        transition: opacity 200ms ease-out;
+      }
+
+      .week-mark-enter-from,
+      .week-mark-leave-to {
+        opacity: 0;
+      }
+
+      /* 编辑按钮 */
+      .edit-btn {
+        padding: 4px 8px;
+        font-size: 11px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
         color: var(--muted);
-        line-height: 1.5;
+        cursor: pointer;
+        transition: all 150ms ease-out;
+        flex-shrink: 0;
       }
 
-      .callout strong {
+      .edit-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.2);
+        color: var(--fg);
+      }
+
+      /* 模态框 */
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      @keyframes slideUp {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .modal-content {
+        background: linear-gradient(145deg, #181b26 0, #080910 60%);
+        border-radius: var(--radius-lg);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+        max-width: 600px;
+        max-height: 80vh;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .app-dialog {
+        width: min(calc(100% - 32px), var(--dialog-width, 500px));
+        max-width: none;
+        max-height: none;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--fg);
+      }
+
+      .app-dialog[open] .modal-content {
+        animation: slideUp 200ms ease-out both;
+      }
+
+      .app-dialog[open]::backdrop {
+        background: rgba(0, 0, 0, 0.7);
+        animation: fadeIn 200ms ease-out both;
+      }
+
+      .app-dialog.is-closing .modal-content {
+        animation: slideDown 200ms ease-in both;
+        pointer-events: none;
+      }
+
+      .app-dialog.is-closing::backdrop {
+        animation: fadeOut 200ms ease-in both;
+      }
+
+      @keyframes slideDown {
+        to {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+      }
+
+      @keyframes fadeOut {
+        to { opacity: 0; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-dialog[open] .modal-content,
+        .app-dialog[open]::backdrop {
+          animation: none;
+        }
+
+        .week-cell, .week-mark-enter-active, .week-mark-leave-active {
+          transition: none;
+        }
+      }
+
+      .modal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+
+      .modal-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--fg);
+      }
+
+      .modal-close {
+        width: 32px;
+        height: 32px;
+        border: none;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        color: var(--muted);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        transition: all 150ms ease-out;
+      }
+
+      .modal-close:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--fg);
+      }
+
+      .modal-body {
+        padding: 24px;
+        overflow-y: auto;
+        flex: 1;
+      }
+
+      .modal-footer {
+        padding: 16px 24px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        gap: 12px;
+        justify-content: flex-end;
+        flex-shrink: 0;
+      }
+
+      .form-group {
+        margin-bottom: 20px;
+      }
+
+      .form-label {
+        display: block;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+
+      .form-input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border-subtle);
+        background: rgba(255, 255, 255, 0.03);
+        color: var(--fg);
+        font-size: 14px;
+        outline: none;
+        transition: all 150ms ease-out;
+      }
+
+      .form-input:focus {
+        border-color: rgba(79, 141, 245, 0.8);
+        box-shadow: 0 0 0 1px rgba(79, 141, 245, 0.6);
+      }
+
+      .form-input[type="color"] {
+        height: 40px;
+        padding: 4px;
+        cursor: pointer;
+      }
+
+      .ranges-list,
+      .events-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .range-item,
+      .event-item {
+        padding: 16px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .range-item-header,
+      .event-item-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--fg);
+      }
+
+      .range-item-fields,
+      .event-item-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .range-item-fields.full-width {
+        grid-template-columns: 1fr;
+      }
+
+      .range-item-fields.two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .btn-secondary {
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--fg);
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 150ms ease-out;
+      }
+
+      .btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+
+      .btn-primary {
+        padding: 8px 20px;
+        border-radius: 8px;
+        border: none;
+        background: radial-gradient(
+          circle at top left,
+          #5f8fff 0,
+          #3555ff 50%,
+          #1e2a80 100%
+        );
+        color: white;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all 150ms ease-out;
+      }
+
+      .btn-primary:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+      }
+
+      .btn-danger {
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 100, 100, 0.3);
+        background: rgba(255, 100, 100, 0.1);
+        color: #ff6464;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 150ms ease-out;
+      }
+
+      .btn-danger:hover {
+        background: rgba(255, 100, 100, 0.2);
+        border-color: rgba(255, 100, 100, 0.5);
+      }
+
+      .btn-add {
+        padding: 10px 16px;
+        border-radius: 8px;
+        border: 1px dashed rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.02);
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 150ms ease-out;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-content: center;
+      }
+
+      .btn-add:hover {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.3);
         color: var(--fg);
       }
     </style>
   </head>
   <body>
-    <div class="shell">
-      <header>
-        <div class="title-block">
-          <h1>
-            Life in Weeks
-            <span class="badge">by Excelsior</span>
-          </h1>
-          <p class="subtitle">
-            一格代表一周。输入出生日期和预期周数，查看当前周历。
-          </p>
-        </div>
-      </header>
-
-      <form id="config-form">
-        <div class="field">
-          <label for="birth">出生日期</label>
-          <input id="birth" name="birth" type="date" required />
-        </div>
-        <div class="field">
-          <label for="totalWeeks">总周数</label>
-          <input
-            id="totalWeeks"
-            name="totalWeeks"
-            type="number"
-            min="52"
-            max="8000"
-            step="1"
-            value="4680"
-          />
-        </div>
-        <div class="field">
-          <label for="ageYears">年龄</label>
-          <input
-            id="ageYears"
-            name="ageYears"
-            type="number"
-            min="1"
-            max="120"
-            step="1"
-            inputmode="numeric"
-          />
-        </div>
-        <div class="field">
-          <label for="colsPerRow">列数</label>
-          <input
-            id="colsPerRow"
-            name="colsPerRow"
-            type="number"
-            min="10"
-            max="120"
-            step="1"
-            value="52"
-          />
-        </div>
-        <button type="submit">
-          <span class="dot"></span>
-          生成生命周历
-        </button>
-      </form>
-
-      <main>
-        <section class="panel">
-          <div class="panel-header">
-            <span>生命周格</span>
+    <div id="app">
+      <div class="shell shell-dark">
+        <header>
+          <div class="title-block">
+            <h1>
+              Life in Weeks
+              <span class="badge">by Excelsior</span>
+            </h1>
+            <p class="subtitle">
+              一格代表一周。输入出生日期，查看当前周历。
+            </p>
           </div>
-          <div class="grid-wrapper">
-            <div id="grid" class="grid-empty">
-              还没有数据。填写上方信息并点击「生成生命周历」。
+          <div style="display: flex; gap: 8px; align-items: center">
+            <button type="button" class="btn-secondary" @click="handleImportClick">
+              导入
+            </button>
+            <button type="button" class="btn-secondary" :disabled="!hasData" @click="exportData">
+              导出
+            </button>
+            <button type="button" class="btn-danger" @click="openClearDialog">
+              清除
+            </button>
+            <input
+              ref="importInput"
+              type="file"
+              accept="application/json"
+              style="display: none"
+              @change="handleFileChange"
+            />
+          </div>
+        </header>
+
+        <p v-if="feedback" role="status" class="subtitle">{{ feedback }}</p>
+
+        <form @submit.prevent="generateGrid">
+          <div class="field">
+            <label for="birth">出生日期</label>
+            <input
+              id="birth"
+              v-model="birthDate"
+              type="date"
+              :max="todayDate"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="totalWeeks">总周数</label>
+            <input
+              id="totalWeeks"
+              :value="totalWeeks"
+              @input="updateWeeks($event.target.valueAsNumber)"
+              type="number"
+              min="52"
+              max="8000"
+              step="1"
+            />
+          </div>
+          <div class="field">
+            <label for="ageYears">预计年数</label>
+            <input
+              id="ageYears"
+              :value="ageYears"
+              @input="updateYears($event.target.valueAsNumber)"
+              type="number"
+              min="1"
+              :max="maxYears"
+              step="1"
+              inputmode="numeric"
+            />
+          </div>
+          <div class="field">
+            <label for="colsPerRow">列数</label>
+            <input
+              id="colsPerRow"
+              v-model.number="colsPerRow"
+              type="number"
+              min="10"
+              max="120"
+              step="1"
+            />
+          </div>
+          <button type="submit">
+            <span class="dot"></span>
+            生成生命周历
+          </button>
+          <button v-if="!hasData" type="button" class="btn-secondary" @click="loadExample">载入示例</button>
+        </form>
+
+        <main>
+          <section class="panel">
+            <div class="panel-header">
+              <span>生命周格</span>
+              <button v-if="hasData" type="button" class="edit-btn" @click="jumpToCurrentWeek">定位当前周</button>
+            </div>
+            <dl v-if="weekProgress" class="week-stats" aria-label="周历概要">
+              <div>
+                <dt>当前周</dt>
+                <dd>第 {{ weekProgress.current }} 周</dd>
+              </div>
+              <div>
+                <dt>预计剩余</dt>
+                <dd>{{ weekProgress.remaining }} 周</dd>
+              </div>
+              <div>
+                <dt>进度</dt>
+                <dd>{{ weekProgress.percent }}%</dd>
+              </div>
+            </dl>
+            <p v-if="weekPreview" class="week-preview" :title="weekPreview"><span class="week-color-preview"><i aria-hidden="true" :class="getWeekCellClasses(weeks[previewWeekIndex])"
+              :style="{ '--layer-color': getWeekLayerColor(weeks[previewWeekIndex], previewWeekIndex) }"></i>周格颜色</span> · {{ weekPreview }}</p>
+            <div ref="gridWrapper" class="grid-wrapper">
+              <div v-if="!hasData" class="grid-empty">
+                还没有数据。填写上方信息并点击「生成生命周历」。
+              </div>
+              <div
+                v-else
+                class="weeks-grid"
+                :style="gridStyle"
+                @pointerover="previewWeek"
+                @focusin="focusWeek"
+                @keydown="navigateWeeks"
+                @pointerleave="previewIndex = null"
+                @click="openWeekDetails"
+              >
+                <button
+                  v-for="(week, index) in weeks"
+                  type="button"
+                  :key="index"
+                  v-memo="[week.isPast, week.isCurrent, weekTabIndex === index, getWeekLayerColor(week, index),
+                    markedWeeks.has(index), getWeekAnnotations(index), iconLayouts.get(index)]"
+                  class="week-cell"
+                  :data-week="index"
+                  :tabindex="index === weekTabIndex ? 0 : -1"
+                  :aria-label="`第 ${index + 1} 周`"
+                  aria-haspopup="dialog"
+                  :class="getWeekCellClasses(week)"
+                  :style="{ '--layer-color': getWeekLayerColor(week, index) }"
+                >
+                  <transition v-if="markedWeeks.has(index)" name="week-mark">
+                    <span v-if="getWeekAnnotations(index).length"
+                      class="annotation-icon-overlay"
+                      aria-hidden="true">
+                      <transition-group v-if="iconLayouts.get(index).length" name="week-mark" tag="span" class="annotation-icons-stack"
+                        @before-leave="pinLeavingIcon">
+                        <span v-for="icon in iconLayouts.get(index)"
+                          :key="icon.key" class="annotation-icon-small">
+                          {{ icon.icon }}
+                        </span>
+                      </transition-group>
+                      <i v-if="iconLayouts.get(index).length < getWeekAnnotations(index).length" class="event-dot"></i>
+                    </span>
+                  </transition>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <span>层级与标注控制</span>
+            </div>
+            <div class="controls-panel">
+              <!-- 层级系统 -->
+              <div class="control-section">
+                <div class="control-heading">
+                  <div class="control-section-title">层级</div>
+                  <button ref="newLayerButton" type="button" class="edit-btn" :disabled="!hasData" @click="openLayerEdit(undefined, $event.currentTarget)">新建层级</button>
+                </div>
+                <p class="subtitle">起止周均计入。重叠时后列的已开启层级优先，同层后列时间段优先，共享边界也按此规则。间隙显示下一匹配层级色或基础色。当前周保留高亮，未来周保持基础色。</p>
+                <div
+                  v-for="layer in layers"
+                  :key="layer.id"
+                  class="layer-item"
+                  :class="{ active: layer.active }"
+                >
+                  <button type="button" role="switch"
+                    class="layer-toggle"
+                    :class="{ active: layer.active }"
+                    :aria-label="layer.name"
+                    :aria-checked="layer.active"
+                    :disabled="!hasData"
+                    @click="toggleLayer(layer.id)"
+                  ></button>
+                  <span class="layer-label" @click="toggleLayer(layer.id)">
+                    {{ layer.name }}
+                  </span>
+                  <button class="edit-btn" :disabled="!hasData" @click.stop="openLayerEdit(layer.id, $event.currentTarget)">
+                    编辑
+                  </button>
+                  <div class="range-colors" v-if="layer.ranges.length">
+                    <span v-for="(range, i) in layer.ranges" :key="i">
+                      <i class="layer-color-preview" :style="{ background: range.color }"></i>
+                      {{ range.label || '未命名时间段' }}（第 {{ range.start + 1 }}–{{ range.end + 1 }} 周）
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 标注系统 -->
+              <div class="control-section">
+                <div class="control-heading">
+                  <div class="control-section-title">标注</div>
+                  <button ref="newAnnotationButton" type="button" class="edit-btn" :disabled="!hasData" @click="openAnnotationEdit(undefined, $event.currentTarget)">新建标注</button>
+                </div>
+                <div
+                  v-for="annotation in annotations"
+                  :key="annotation.id"
+                  class="annotation-item"
+                  :class="{ active: annotation.active }"
+                >
+                  <button type="button" role="checkbox"
+                    class="annotation-checkbox"
+                    :class="{ checked: annotation.active }"
+                    :aria-label="annotation.name"
+                    :aria-checked="annotation.active"
+                    :disabled="!hasData"
+                    @click="toggleAnnotation(annotation.id)"
+                  ></button>
+                  <span class="annotation-icon">{{ annotation.icon }}</span>
+                  <span
+                    class="annotation-label"
+                    @click="toggleAnnotation(annotation.id)"
+                  >
+                    {{ annotation.name }}
+                  </span>
+                  <button class="edit-btn" :disabled="!hasData" @click.stop="openAnnotationEdit(annotation.id, $event.currentTarget)">
+                    编辑
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <dialog ref="weekDialog" class="app-dialog" aria-labelledby="week-title"
+        @click.self="closeWeekDetails" @cancel.prevent="closeWeekDetails" @keydown="trapDialogFocus">
+        <div v-if="selectedWeek" class="modal-content">
+          <div class="modal-header">
+            <h3 id="week-title" class="modal-title">第 {{ selectedWeek.index + 1 }} 周</h3>
+            <button type="button" class="modal-close" aria-label="关闭周格详情" autofocus @click="closeWeekDetails">×</button>
+          </div>
+          <div class="modal-body">
+            <p>{{ selectedWeek.dates }}</p>
+            <p v-if="!selectedWeek.events.length">该周没有开启的事件标注。</p>
+            <ul v-else>
+              <li v-for="(event, index) in selectedWeek.events" :key="index">
+                {{ event.icon }} {{ event.displayName }}（{{ event.category }}）<span v-if="event.date"> {{ event.date }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog ref="clearDialog" class="app-dialog" aria-labelledby="clear-title"
+        @click.self="closeClearDialog" @cancel.prevent="closeClearDialog" @keydown="trapDialogFocus">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3 id="clear-title" class="modal-title">清除本地数据</h3>
+          </div>
+          <div class="modal-body">
+            <p>清除会移除已保存的设置、层级和标注。你可以先导出备份。</p>
+            <p v-if="clearFeedback" role="status">{{ clearFeedback }}</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" autofocus @click="closeClearDialog">取消</button>
+            <button type="button" class="btn-secondary" :disabled="!hasData" @click="exportBeforeClear">导出备份</button>
+            <button type="button" class="btn-danger" @click="clearData">
+              {{ backupRequested ? '确认备份并清除' : '直接清除' }}
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      <!-- 层级编辑模态框 -->
+      <dialog ref="layerDialog" class="app-dialog" style="--dialog-width: 600px" aria-labelledby="layer-title"
+        @cancel.prevent="requestLayerClose" @click.self="requestLayerClose" @keydown="trapDialogFocus">
+        <div v-if="editingLayer" class="modal-content">
+          <div class="modal-header">
+            <h3 id="layer-title" class="modal-title">{{ editingLayerIsNew ? '新建层级' : '编辑层级' }}</h3>
+            <button type="button" class="modal-close" aria-label="关闭层级编辑" @click="requestLayerClose">×</button>
+          </div>
+          <div class="modal-body">
+            <p v-if="editFeedback" role="alert">{{ editFeedback }}</p>
+            <p v-if="!editingLayerIsNew && !canDeleteLayer" class="subtitle">请先清空时间段并保存，再删除层级。</p>
+            <div class="form-group">
+              <label for="layer-name" class="form-label">层级名称</label>
+              <input
+                id="layer-name"
+                v-model="editingLayer.name"
+                autofocus
+                type="text"
+                class="form-input"
+                placeholder="输入层级名称"
+              />
+            </div>
+            <div class="form-group">
+              <label for="layer-default-color" class="form-label">新时间段的默认颜色</label>
+              <input
+                id="layer-default-color"
+                v-model="editingLayer.defaultColor"
+                type="color"
+                class="form-input"
+              />
+            </div>
+            <div class="form-group">
+              <label class="form-label">时间段列表</label>
+              <div class="ranges-list">
+                <div
+                  v-for="(range, index) in editingLayer.ranges"
+                  :key="index"
+                  class="range-item"
+                >
+                  <div class="range-item-header">
+                    <span>{{ index + 1 }}. {{ range.label || "未命名时间段" }}</span>
+                    <button class="btn-danger" @click="removeRange(index)">删除</button>
+                  </div>
+                  <div class="range-item-fields">
+                    <div>
+                      <label :for="'range-start-' + index" class="form-label">起始日期</label>
+                      <input
+                        :id="'range-start-' + index"
+                        :value="dateForEditing(range.startDate, range.start)"
+                        @input="range.startDate = $event.target.value || null"
+                        type="date"
+                        class="form-input"
+                      />
+                    </div>
+                    <div>
+                      <label :for="'range-end-' + index" class="form-label">结束日期</label>
+                      <input
+                        :id="'range-end-' + index"
+                        :value="dateForEditing(range.endDate, range.end)"
+                        @input="range.endDate = $event.target.value || null"
+                        type="date"
+                        class="form-input"
+                      />
+                    </div>
+                  </div>
+                  <div class="range-item-fields full-width">
+                    <div>
+                      <label :for="'range-label-' + index" class="form-label">标签</label>
+                      <input
+                        :id="'range-label-' + index"
+                        v-model="range.label"
+                        type="text"
+                        class="form-input"
+                        placeholder="输入时间段标签"
+                      />
+                    </div>
+                  </div>
+                  <div class="range-item-fields two-col">
+                    <div>
+                      <label :for="'range-color-' + index" class="form-label">颜色</label>
+                      <input
+                        :id="'range-color-' + index"
+                        v-model="range.color"
+                        type="color"
+                        class="form-input"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="btn-add" @click="addRange">
+                <span>+</span>
+                <span>添加时间段</span>
+              </button>
             </div>
           </div>
-        </section>
+          <div class="modal-footer">
+            <button v-if="!editingLayerIsNew" type="button" class="btn-danger"
+              :disabled="!canDeleteLayer" @click="deleteLayer">
+              删除层级
+            </button>
+            <button class="btn-secondary" @click="requestLayerClose">取消</button>
+            <button class="btn-primary" @click="saveLayerEdit">保存</button>
+          </div>
+        </div>
+      </dialog>
 
-        <section class="panel">
-          <div class="panel-header">
-            <span>概要</span>
+      <!-- 标注编辑模态框 -->
+      <dialog ref="annotationDialog" class="app-dialog" aria-labelledby="annotation-title"
+        @cancel.prevent="requestAnnotationClose" @click.self="requestAnnotationClose" @keydown="trapDialogFocus">
+        <div v-if="editingAnnotation" class="modal-content">
+          <div class="modal-header">
+            <h3 id="annotation-title" class="modal-title">{{ editingAnnotationIsNew ? '新建标注' : '编辑标注' }}</h3>
+            <button type="button" class="modal-close" aria-label="关闭标注编辑" @click="requestAnnotationClose">×</button>
           </div>
-          <div id="stats" class="stats">
-            <span>等待输入出生日期以计算人生周历。</span>
+          <div class="modal-body">
+            <p v-if="editFeedback" role="alert">{{ editFeedback }}</p>
+            <p v-if="!editingAnnotationIsNew && !canDeleteAnnotation" class="subtitle">请先清空事件并保存，再删除标注。</p>
+            <div class="form-group">
+              <label for="annotation-name" class="form-label">标注名称</label>
+              <input
+                id="annotation-name"
+                v-model="editingAnnotation.name"
+                autofocus
+                type="text"
+                class="form-input"
+                placeholder="输入标注名称"
+              />
+            </div>
+            <div class="form-group">
+              <label for="annotation-icon" class="form-label">图标</label>
+              <input
+                id="annotation-icon"
+                v-model="editingAnnotation.icon"
+                type="text"
+                class="form-input"
+                placeholder="输入图标（emoji 或 Unicode）"
+              />
+            </div>
+            <div class="form-group">
+              <label class="form-label">事件列表</label>
+              <div class="events-list">
+                <div
+                  v-for="(event, index) in editingAnnotation.events"
+                  :key="index"
+                  class="event-item"
+                >
+                  <div class="event-item-header">
+                    <span>{{ index + 1 }}. {{ event.label || "未命名事件" }}</span>
+                    <button class="btn-danger" @click="removeEvent(index)">删除</button>
+                  </div>
+                  <div class="event-item-fields">
+                    <div>
+                      <label :for="'event-date-' + index" class="form-label">日期</label>
+                      <input
+                        :id="'event-date-' + index"
+                        :value="dateForEditing(event.date, event.week)"
+                        @input="event.date = $event.target.value || null"
+                        type="date"
+                        class="form-input"
+                      />
+                    </div>
+                    <div>
+                      <label :for="'event-label-' + index" class="form-label">标签</label>
+                      <input
+                        :id="'event-label-' + index"
+                        v-model="event.label"
+                        type="text"
+                        class="form-input"
+                        placeholder="输入事件标签"
+                      />
+                    </div>
+                  </div>
+                  <div class="event-item-fields">
+                    <div>
+                      <label :for="'event-icon-' + index" class="form-label">图标</label>
+                      <input
+                        :id="'event-icon-' + index"
+                        v-model="event.icon"
+                        type="text"
+                        class="form-input"
+                        placeholder="输入图标"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="btn-add" @click="addEvent">
+                <span>+</span>
+                <span>添加事件</span>
+              </button>
+            </div>
           </div>
-          <div class="callout">
-            这个 PoC 版本只包含本地计算与静态渲染：
-            <strong>没有网络请求，也不做任何持久化存储</strong>。
-            目标是先验证「一周一格」的基础视觉效果和交互感觉。
+          <div class="modal-footer">
+            <button v-if="!editingAnnotationIsNew" type="button" class="btn-danger"
+              :disabled="!canDeleteAnnotation" @click="deleteAnnotation">
+              删除标注
+            </button>
+            <button class="btn-secondary" @click="requestAnnotationClose">取消</button>
+            <button class="btn-primary" @click="saveAnnotationEdit">保存</button>
           </div>
-        </section>
-      </main>
+        </div>
+      </dialog>
     </div>
 
+    <!-- Vue 3.5.27，随项目分发，许可证见 vue.LICENSE。 -->
+    <script src="./vue.global.prod.js"></script>
+    <script src="./calendar.js"></script>
+    <script src="./state.js"></script>
     <script>
-      const form = document.getElementById("config-form");
-      const gridContainer = document.getElementById("grid");
-      const statsContainer = document.getElementById("stats");
-      const totalWeeksInputEl = document.getElementById("totalWeeks");
-      const ageYearsInputEl = document.getElementById("ageYears");
-      const colsPerRowInputEl = document.getElementById("colsPerRow");
+      const { createApp, ref, computed, nextTick, onMounted, onBeforeUnmount } = Vue;
 
-      const GRID_GAP = 1; // px，对应 .weeks-grid --gap
-      const GRID_PADDING_X = 20; // px，对应 padding-left + padding-right (10px * 2)
-      const MIN_CELL_SIZE = 6; // px，防止列数过高导致为负数
+      createApp({
+        setup() {
+          const { VERSION: SCHEMA_VERSION, KEY: STORAGE_KEY, normalizeState } = LIWState;
+          const { LIMITS, dayNumber, dateString, today, weekIndex, weekStart, yearsForWeeks, weeksForYears } = LIWCalendar;
+          const defaults = { totalWeeks: 4356, colsPerRow: 66 };
+          const noEvents = Object.freeze([]);
+          const feedback = ref("");
+          const editFeedback = ref("");
 
-      let lastRender = null;
+          // 基础数据
+          const birthDate = ref("");
+          const totalWeeks = ref(defaults.totalWeeks);
+          const ageYears = ref(yearsForWeeks(defaults.totalWeeks));
+          const colsPerRow = ref(defaults.colsPerRow);
+          const confirmedSettings = ref(null);
+          const hasData = computed(() => confirmedSettings.value !== null);
+          const gridWrapper = ref(null);
+          const gridWidth = ref(0);
+          const currentDay = ref(dayNumber(today()));
+          const todayDate = computed(() => dateString(currentDay.value));
+          const birthDay = computed(() => hasData.value ? dayNumber(confirmedSettings.value.birthDate) : null);
+          const currentWeekIndex = computed(() => hasData.value ? weekIndex(birthDay.value, currentDay.value) : -1);
+          const importInput = ref(null);
+          const previewIndex = ref(null);
+          const focusedWeekIndex = ref(null);
+          const selectedWeekIndex = ref(null);
+          const weekDialog = ref(null);
+          const clearDialog = ref(null);
+          const clearFeedback = ref("");
+          const backupRequested = ref(false);
 
-      function diffInWeeks(start, end) {
-        const ms = end.getTime() - start.getTime();
-        const days = ms / (1000 * 60 * 60 * 24);
-        return Math.floor(days / 7);
-      }
+          // 编辑状态
+          const editingLayer = ref(null);
+          const editingAnnotation = ref(null);
+          const layerDialog = ref(null);
+          const annotationDialog = ref(null);
+          const newLayerButton = ref(null);
+          const newAnnotationButton = ref(null);
+          let layerSnapshot;
+          let annotationSnapshot;
 
-      function syncAgeFromWeeks() {
-        const weeks = Number(totalWeeksInputEl.value);
-        if (!Number.isFinite(weeks) || weeks <= 0) {
-          ageYearsInputEl.value = "";
-          return;
-        }
-        const years = weeks / 52;
-        ageYearsInputEl.value = Math.round(years);
-      }
+          const layers = ref([]);
+          const annotations = ref([]);
 
-      function syncWeeksFromAge() {
-        const years = Number(ageYearsInputEl.value);
-        if (!Number.isFinite(years) || years <= 0) {
-          return;
-        }
-        const weeks = Math.round(years * 52);
-        totalWeeksInputEl.value = String(weeks);
-      }
-
-      function computeCellSize(colsPerRow) {
-        const wrapper = gridContainer.closest(".grid-wrapper");
-        const wrapperWidth = wrapper ? wrapper.clientWidth : gridContainer.clientWidth;
-        const innerWidth = Math.max(0, wrapperWidth - GRID_PADDING_X);
-        const size = Math.floor((innerWidth - (colsPerRow - 1) * GRID_GAP) / colsPerRow);
-        return Math.max(MIN_CELL_SIZE, size);
-      }
-
-      function renderGrid(birthDate, totalWeeks, colsPerRow) {
-        const now = new Date();
-        const birth = new Date(birthDate.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-        const currentWeekIndex = Math.max(0, diffInWeeks(birth, now));
-        const cappedTotal = Math.max(currentWeekIndex + 1, totalWeeks);
-
-        const fragment = document.createDocumentFragment();
-        const grid = document.createElement("div");
-        grid.className = "weeks-grid";
-        grid.style.setProperty("--cols", colsPerRow);
-        grid.style.setProperty("--gap", `${GRID_GAP}px`);
-        grid.style.setProperty("--cell-size", `${computeCellSize(colsPerRow)}px`);
-
-        for (let i = 0; i < cappedTotal; i++) {
-          const cell = document.createElement("div");
-          cell.classList.add("week-cell");
-          if (i < currentWeekIndex) {
-            cell.classList.add("past");
-          } else if (i === currentWeekIndex) {
-            cell.classList.add("current");
+          function exampleLayers() {
+            return [
+              {
+                id: "education",
+                name: "教育阶段",
+                active: false,
+                defaultColor: "#667eea",
+                ranges: [
+                  {
+                    start: 312,
+                    end: 624,
+                    label: "小学期间",
+                    color: "#667eea",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 624,
+                    end: 936,
+                    label: "中学期间",
+                    color: "#764ba2",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 936,
+                    end: 1048,
+                    label: "大学期间",
+                    color: "#f093fb",
+                    startDate: "",
+                    endDate: "",
+                  },
+                ],
+              },
+              {
+                id: "work",
+                name: "工作阶段",
+                active: false,
+                defaultColor: "#fa709a",
+                ranges: [
+                  {
+                    start: 1130,
+                    end: 1213,
+                    label: "第一份工作",
+                    color: "#fa709a",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 1213,
+                    end: 1390,
+                    label: "第二份工作",
+                    color: "#fee140",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 1391,
+                    end: 1417,
+                    label: "海外驻在",
+                    color: "#ee8f1e",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 1418,
+                    end: 2808,
+                    label: "第三份工作",
+                    color: "#fee140",
+                    startDate: "",
+                    endDate: "",
+                  },
+                ],
+              },
+              {
+                id: "location",
+                name: "居住地",
+                active: false,
+                defaultColor: "#a8edea",
+                ranges: [
+                  {
+                    start: 0,
+                    end: 872,
+                    label: "北京",
+                    color: "#a8edea",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 872,
+                    end: 1242,
+                    label: "上海",
+                    color: "#fed6e3",
+                    startDate: "",
+                    endDate: "",
+                  },
+                  {
+                    start: 1242,
+                    end: 4680,
+                    label: "海外",
+                    color: "#ffecd2",
+                    startDate: "",
+                    endDate: "",
+                  },
+                ],
+              },
+            ];
           }
-          grid.appendChild(cell);
-        }
 
-        fragment.appendChild(grid);
+          function exampleAnnotations() {
+            return [
+              {
+                id: "milestones",
+                name: "重要事件",
+                active: false,
+                icon: "⭐",
+                events: [
+                  { week: 936, label: "高中毕业", icon: "🎓", date: "" },
+                  { week: 1196, label: "大学毕业", icon: "🎓", date: "" },
+                  { week: 1213, label: "入职", icon: "💼", date: "" },
+                  { week: 2080, label: "结婚", icon: "💍", date: "" },
+                  { week: 2600, label: "换工作", icon: "🔄", date: "" },
+                ],
+              },
+              {
+                id: "travel",
+                name: "旅行",
+                active: false,
+                icon: "✈️",
+                events: [
+                  { week: 1200, label: "日本旅行", icon: "🗾", date: "" },
+                  { week: 1500, label: "欧洲旅行", icon: "🏛️", date: "" },
+                  { week: 2200, label: "东南亚旅行", icon: "🏝️", date: "" },
+                  { week: 3000, label: "美国旅行", icon: "🗽", date: "" },
+                ],
+              },
+              {
+                id: "health",
+                name: "健康记录",
+                active: false,
+                icon: "🏥",
+                events: [
+                  { week: 1000, label: "年度体检", icon: "🏥", date: "" },
+                  { week: 2000, label: "年度体检", icon: "🏥", date: "" },
+                  { week: 3000, label: "年度体检", icon: "🏥", date: "" },
+                ],
+              },
+            ];
+          }
 
-        gridContainer.innerHTML = "";
-        gridContainer.className = "";
-        gridContainer.appendChild(fragment);
 
-        const passed = Math.min(currentWeekIndex, cappedTotal);
-        const remaining = Math.max(0, cappedTotal - passed - 1);
-        const percent =
-          cappedTotal > 0 ? Math.min(100, ((passed + 1) / cappedTotal) * 100) : 0;
+          const editingLayerEntry = computed(() => layers.value.find((layer) => layer.id === editingLayer.value?.id));
+          const editingAnnotationEntry = computed(() => annotations.value.find((annotation) => annotation.id === editingAnnotation.value?.id));
+          const editingLayerIsNew = computed(() => !editingLayerEntry.value);
+          const editingAnnotationIsNew = computed(() => !editingAnnotationEntry.value);
+          const canDeleteLayer = computed(() => editingLayerEntry.value?.ranges.length === 0);
+          const canDeleteAnnotation = computed(() => editingAnnotationEntry.value?.events.length === 0);
 
-        statsContainer.innerHTML = "";
-        const lines = [
-          `这是第 <strong> ${passed + 1} </strong>周`,
-          `预计未来 <strong>${remaining}</strong> 周。`,
-          `进度约为 <strong>${percent.toFixed(1)}%</strong>。`
-        ];
-        lines.forEach((text) => {
-          const p = document.createElement("p");
-          p.innerHTML = text;
-          statsContainer.appendChild(p);
-        });
-      }
+          // 周数据
+          const weeks = computed(() => {
+            if (!hasData.value) return [];
+            const count = Math.max(currentWeekIndex.value + 1, confirmedSettings.value.totalWeeks);
+            return Array.from({ length: count }, (_, i) => ({
+              index: i,
+              isPast: i < currentWeekIndex.value,
+              isCurrent: i === currentWeekIndex.value,
+            }));
+          });
 
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const birthValue = form.birth.value;
-        if (!birthValue) return;
+          const weekProgress = computed(() => {
+            const total = weeks.value.length;
+            if (!total) return null;
+            const current = currentWeekIndex.value + 1;
+            return { current, remaining: total - current, percent: ((current / total) * 100).toFixed(1) };
+          });
 
-        const colsInput = Number(form.colsPerRow.value);
-        const colsPerRow =
-          Number.isFinite(colsInput) && colsInput > 0
-            ? Math.max(1, Math.floor(colsInput))
-            : 52;
+          const weekTabIndex = computed(() => Math.min(
+            focusedWeekIndex.value ?? currentWeekIndex.value,
+            weeks.value.length - 1
+          ));
 
-        const totalWeeksInput = Number(form.totalWeeks.value);
-        const totalWeeks =
-          Number.isFinite(totalWeeksInput) && totalWeeksInput > 0
-            ? Math.floor(totalWeeksInput)
-            : 4680;
+          const cellSize = computed(() => {
+            if (!hasData.value) return 6;
+            const columns = confirmedSettings.value.colsPerRow;
+            return Math.max(6, Math.floor((gridWidth.value - 20 - (columns - 1)) / columns));
+          });
 
-        const birthDate = new Date(birthValue);
-        if (Number.isNaN(birthDate.getTime())) return;
+          const gridStyle = computed(() => hasData.value ? {
+            "--cols": confirmedSettings.value.colsPerRow,
+            "--gap": "1px",
+            "--cell-size": `${cellSize.value}px`,
+          } : {});
 
-        renderGrid(birthDate, totalWeeks, colsPerRow);
-        lastRender = { birthDate, totalWeeks, colsPerRow };
-      });
+          function dateForEditing(date, week) {
+            return date === "" ? dateString(weekStart(birthDay.value, week)) : date;
+          }
 
-      totalWeeksInputEl.addEventListener("input", syncAgeFromWeeks);
-      ageYearsInputEl.addEventListener("input", syncWeeksFromAge);
+          function generateGrid() {
+            try {
+              const settings = {
+                birthDate: birthDate.value,
+                totalWeeks: totalWeeks.value === "" ? defaults.totalWeeks : totalWeeks.value,
+                colsPerRow: colsPerRow.value === "" ? defaults.colsPerRow : colsPerRow.value,
+              };
+              const state = normalizeState(buildPersistedState(settings));
+              storeState(state, true);
+              feedback.value = "";
+            } catch (err) {
+              feedback.value = err.message;
+            }
+          }
 
-      // 初始化一次年龄显示
-      syncAgeFromWeeks();
+          function loadExample() {
+            if (hasData.value) return;
+            const settings = { birthDate: "2000-01-16", ...defaults };
+            try {
+              const example = { ...buildPersistedState(settings), layers: exampleLayers(), annotations: exampleAnnotations() };
+              storeState(normalizeState(example), true);
+              feedback.value = "已载入并保存示例数据。";
+            } catch (err) {
+              feedback.value = err.message;
+            }
+          }
 
-      // 窗口尺寸变化时，重新计算单格尺寸，保持整齐度
-      let resizeTimer = null;
-      window.addEventListener("resize", () => {
-        if (!lastRender) return;
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => {
-          const { birthDate, totalWeeks, colsPerRow } = lastRender;
-          renderGrid(birthDate, totalWeeks, colsPerRow);
-        }, 120);
-      });
+          function buildPersistedState(settings = confirmedSettings.value) {
+            return {
+              meta: { schemaVersion: SCHEMA_VERSION },
+              settings,
+              layers: layers.value,
+              annotations: annotations.value,
+            };
+          }
+
+          function applyPersistedState(state, updateForm = false) {
+            confirmedSettings.value = state.settings;
+            layers.value = state.layers;
+            annotations.value = state.annotations;
+            if (updateForm) {
+              birthDate.value = state.settings.birthDate;
+              updateWeeks(state.settings.totalWeeks);
+              colsPerRow.value = state.settings.colsPerRow;
+              previewIndex.value = null;
+              focusedWeekIndex.value = null;
+            }
+          }
+
+          function storeState(state, updateForm = false) {
+            try {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+              throw new Error("无法写入浏览器存储，请检查存储权限或可用空间。", { cause: err });
+            }
+            applyPersistedState(state, updateForm);
+          }
+
+          function loadPersistedState() {
+            try {
+              const raw = window.localStorage.getItem(STORAGE_KEY);
+              if (!raw) return;
+              applyPersistedState(normalizeState(JSON.parse(raw)), true);
+            } catch (err) {
+              feedback.value = `读取本地数据失败，已使用初始设置。${err.message}`;
+            }
+          }
+
+          function categoryId(prefix) {
+            const random = crypto.getRandomValues(new Uint32Array(2));
+            return `${prefix}-${random.join("-")}`;
+          }
+
+          function upsertCategory(collection, draft) {
+            const next = collection.slice();
+            const index = next.findIndex((item) => item.id === draft.id);
+            if (index === -1) next.push(draft);
+            else next[index] = draft;
+            return next;
+          }
+
+          async function openLayerEdit(layerId, trigger) {
+            if (!hasData.value) return;
+            const layer = layerId === undefined
+              ? { id: categoryId("layer"), name: "", active: true, defaultColor: "#667eea", ranges: [] }
+              : layers.value.find((item) => item.id === layerId);
+            if (!layer) return;
+            editFeedback.value = "";
+            editingLayer.value = JSON.parse(JSON.stringify(layer));
+            layerSnapshot = JSON.stringify(editingLayer.value);
+            trigger?.focus({ preventScroll: true });
+            await nextTick();
+            layerDialog.value.showModal();
+          }
+
+          function requestLayerClose() {
+            if (layerDialog.value.classList.contains("is-closing")) return;
+            if (layerSnapshot === JSON.stringify(editingLayer.value) || confirmDiscard()) {
+              closeLayerEdit();
+            }
+          }
+
+          async function closeLayerEdit() {
+            if (await dismissDialog(layerDialog.value)) editingLayer.value = null;
+          }
+
+          function saveLayerEdit() {
+            const draft = editingLayer.value;
+            if (!draft || layerDialog.value.classList.contains("is-closing")) return;
+            try {
+              if (!draft.name.trim()) throw new Error("请输入层级名称。");
+              const updated = upsertCategory(layers.value, { ...draft, name: draft.name.trim() });
+              storeState(normalizeState({ ...buildPersistedState(), layers: updated }));
+              closeLayerEdit();
+            } catch (err) {
+              editFeedback.value = err.message;
+            }
+          }
+
+          function addRange() {
+            editingLayer.value.ranges.push({
+              startDate: today(),
+              endDate: today(),
+              label: "未命名时间段",
+              color: editingLayer.value.defaultColor,
+            });
+          }
+
+          function removeRange(index) {
+            editingLayer.value.ranges.splice(index, 1);
+          }
+
+          async function openAnnotationEdit(annotationId, trigger) {
+            if (!hasData.value) return;
+            const annotation = annotationId === undefined
+              ? { id: categoryId("annotation"), name: "", active: true, icon: "⭐", events: [] }
+              : annotations.value.find((item) => item.id === annotationId);
+            if (!annotation) return;
+            editFeedback.value = "";
+            editingAnnotation.value = JSON.parse(JSON.stringify(annotation));
+            annotationSnapshot = JSON.stringify(editingAnnotation.value);
+            trigger?.focus({ preventScroll: true });
+            await nextTick();
+            annotationDialog.value.showModal();
+          }
+
+          function requestAnnotationClose() {
+            if (annotationDialog.value.classList.contains("is-closing")) return;
+            if (annotationSnapshot === JSON.stringify(editingAnnotation.value) || confirmDiscard()) {
+              closeAnnotationEdit();
+            }
+          }
+
+          async function closeAnnotationEdit() {
+            if (await dismissDialog(annotationDialog.value)) editingAnnotation.value = null;
+          }
+
+          function saveAnnotationEdit() {
+            const draft = editingAnnotation.value;
+            if (!draft || annotationDialog.value.classList.contains("is-closing")) return;
+            try {
+              if (!draft.name.trim()) throw new Error("请输入标注名称。");
+              const updated = upsertCategory(annotations.value, { ...draft, name: draft.name.trim() });
+              storeState(normalizeState({ ...buildPersistedState(), annotations: updated }));
+              closeAnnotationEdit();
+            } catch (err) {
+              editFeedback.value = err.message;
+            }
+          }
+
+          function addEvent() {
+            editingAnnotation.value.events.push({
+              date: today(),
+              label: "未命名事件",
+              icon: editingAnnotation.value.icon || "⭐",
+            });
+          }
+
+          function removeEvent(index) {
+            editingAnnotation.value.events.splice(index, 1);
+          }
+
+          async function deleteEmptyCategory(collection, entry, allowed, close, nextFocus) {
+            if (!allowed || !window.confirm(`确定删除「${entry.name}」吗？`)) return;
+            const state = buildPersistedState();
+            state[collection] = state[collection].filter((item) => item.id !== entry.id);
+            try {
+              storeState(state);
+              await close();
+              nextFocus.value?.focus();
+            } catch (err) {
+              editFeedback.value = err.message;
+            }
+          }
+
+          function deleteLayer() {
+            deleteEmptyCategory("layers", editingLayerEntry.value, canDeleteLayer.value, closeLayerEdit, newLayerButton);
+          }
+
+          function deleteAnnotation() {
+            deleteEmptyCategory("annotations", editingAnnotationEntry.value, canDeleteAnnotation.value, closeAnnotationEdit, newAnnotationButton);
+          }
+
+          async function dismissDialog(dialog) {
+            if (!dialog.open || dialog.classList.contains("is-closing")) return false;
+            dialog.classList.add("is-closing");
+            const animation = dialog.querySelector(".modal-content")?.getAnimations()
+              .find((item) => item.animationName === "slideDown");
+            if (animation) {
+              // A backgrounded page can pause its CSS animation.
+              await Promise.race([
+                animation.finished.catch(() => {}),
+                new Promise((resolve) => window.setTimeout(resolve, 240)),
+              ]);
+            }
+            dialog.close();
+            dialog.classList.remove("is-closing");
+            return true;
+          }
+
+          function confirmDiscard() {
+            return window.confirm("有未保存的更改。确定放弃编辑吗？");
+          }
+
+          function trapDialogFocus(event) {
+            if (event.currentTarget.classList.contains("is-closing")) {
+              event.preventDefault();
+              return;
+            }
+            if (event.key !== "Tab") return;
+            const controls = event.currentTarget.querySelectorAll("button:not(:disabled), input:not(:disabled)");
+            const first = controls[0];
+            const last = controls[controls.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }
+
+          // 获取周格的 CSS 类
+          function getWeekCellClasses(week) {
+            const classes = [];
+            if (week.isPast) classes.push("past");
+            if (week.isCurrent) classes.push("current");
+            return classes;
+          }
+
+          const activeRanges = computed(() => layers.value
+            .filter((layer) => layer.active)
+            .reverse()
+            .flatMap((layer) => layer.ranges.slice().reverse())
+          );
+
+          function getWeekLayerColor(week, index) {
+            if (!week.isPast && !week.isCurrent) return undefined;
+            return activeRanges.value.find((item) => index >= item.start && index <= item.end)?.color;
+          }
+
+          const markedWeeks = computed(() => new Set(annotations.value.flatMap((annotation) =>
+            annotation.events.map((event) => event.week)
+          )));
+
+          const annotationsByWeek = computed(() => {
+            const events = new Map();
+            for (const annotation of annotations.value) {
+              if (!annotation.active) continue;
+              annotation.events.forEach((event, index) => {
+                if (!events.has(event.week)) events.set(event.week, []);
+                events.get(event.week).push({ ...event, displayName: event.label.trim() || "未命名事件", category: annotation.name, key: `${annotation.id}:${index}` });
+              });
+            }
+            return events;
+          });
+
+          function getWeekAnnotations(index) {
+            return annotationsByWeek.value.get(index) || noEvents;
+          }
+
+          // Keep the fading icon at its painted position while the remaining icons reflow.
+          function pinLeavingIcon(icon) {
+            const bounds = icon.getBoundingClientRect();
+            const overlay = icon.offsetParent.getBoundingClientRect();
+            Object.assign(icon.style, {
+              position: "absolute",
+              left: `${bounds.left - overlay.left}px`,
+              top: `${bounds.top - overlay.top}px`,
+            });
+          }
+
+          const iconLayouts = computed(() => {
+            const layouts = new Map();
+            const context = document.createElement("canvas").getContext("2d");
+            context.font = "10px sans-serif";
+            const size = cellSize.value;
+            for (const [week, events] of annotationsByWeek.value) {
+              let used = 0;
+              let count = 0;
+              let countWithDot = 0;
+              for (const event of events) {
+                const metrics = context.measureText(event.icon);
+                const width = Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight)
+                  + Math.max(0, metrics.actualBoundingBoxLeft));
+                const height = Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent);
+                const next = used + (count ? 1 : 0) + width;
+                if (!width || size < Math.max(12, height) || next > size) break;
+                // An exact fit of all icons needs no dot. Reserve its slot if any remain.
+                used = next;
+                count++;
+                if (used + 5 <= size) countWithDot = count;
+              }
+              if (count < events.length) count = countWithDot;
+              layouts.set(week, events.slice(0, count));
+            }
+            return layouts;
+          });
+
+          function describeWeek(index) {
+            const first = weekStart(birthDay.value, index);
+            return {
+              index,
+              dates: `${dateString(first)} 至 ${dateString(first + 6)}`,
+              events: getWeekAnnotations(index),
+            };
+          }
+
+          const previewWeekIndex = computed(() => previewIndex.value ?? currentWeekIndex.value);
+
+          const weekPreview = computed(() => {
+            if (!hasData.value) return "";
+            const week = describeWeek(previewWeekIndex.value);
+            const labels = week.events.length
+              ? week.events.map((event) => `${event.icon} ${event.displayName}`).join("、")
+              : "无开启的事件标注";
+            return `第 ${week.index + 1} 周 · ${week.dates} · ${labels}`;
+          });
+
+          const selectedWeek = computed(() => selectedWeekIndex.value === null
+            ? null
+            : describeWeek(selectedWeekIndex.value)
+          );
+
+          function weekCellFromEvent(event) {
+            return event.target.closest("[data-week]");
+          }
+
+          function previewWeek(event) {
+            const cell = weekCellFromEvent(event);
+            if (cell) previewIndex.value = Number(cell.dataset.week);
+          }
+
+          function focusWeek(event) {
+            const cell = weekCellFromEvent(event);
+            if (!cell) return;
+            focusedWeekIndex.value = Number(cell.dataset.week);
+            previewIndex.value = focusedWeekIndex.value;
+          }
+
+          function navigateWeeks(event) {
+            const cell = weekCellFromEvent(event);
+            if (!cell) return;
+            const columns = confirmedSettings.value.colsPerRow;
+            const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+            const offset = offsets[event.key];
+            if (offset === undefined) return;
+            event.preventDefault();
+            const next = Number(cell.dataset.week) + offset;
+            event.currentTarget.children[next]?.focus();
+          }
+
+          async function openWeekDetails(event) {
+            const cell = weekCellFromEvent(event);
+            if (!cell || weekDialog.value.open) return;
+            selectedWeekIndex.value = Number(cell.dataset.week);
+            cell.focus({ preventScroll: true });
+            await nextTick();
+            weekDialog.value.showModal();
+          }
+
+          async function closeWeekDetails() {
+            if (await dismissDialog(weekDialog.value)) selectedWeekIndex.value = null;
+          }
+
+          function toggleCategory(collection, id) {
+            if (!hasData.value) return;
+            const state = buildPersistedState();
+            state[collection] = state[collection].map((item) =>
+              item.id === id ? { ...item, active: !item.active } : item
+            );
+            try {
+              storeState(state);
+              feedback.value = "";
+            } catch (err) {
+              feedback.value = err.message;
+            }
+          }
+
+          function toggleLayer(id) {
+            toggleCategory("layers", id);
+          }
+
+          function toggleAnnotation(id) {
+            toggleCategory("annotations", id);
+          }
+
+          function jumpToCurrentWeek() {
+            const cell = gridWrapper.value.querySelector(".week-cell.current");
+            cell?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            cell?.focus({ preventScroll: true });
+          }
+
+          function updateWeeks(value) {
+            totalWeeks.value = Number.isFinite(value) ? value : "";
+            ageYears.value = yearsForWeeks(value);
+          }
+
+          function updateYears(value) {
+            ageYears.value = Number.isFinite(value) ? value : "";
+            if (Number.isInteger(value) && value >= 1 && value <= LIMITS.maxYears) {
+              totalWeeks.value = weeksForYears(value);
+            }
+          }
+
+          function refreshToday() {
+            currentDay.value = dayNumber(today());
+          }
+
+          let resizeObserver;
+          let dayTimer;
+          onMounted(() => {
+            gridWidth.value = gridWrapper.value.clientWidth;
+            resizeObserver = new ResizeObserver(() => {
+              gridWidth.value = gridWrapper.value.clientWidth;
+            });
+            resizeObserver.observe(gridWrapper.value);
+            dayTimer = window.setInterval(refreshToday, 60_000);
+            window.addEventListener("focus", refreshToday);
+            document.addEventListener("visibilitychange", refreshToday);
+          });
+
+          onBeforeUnmount(() => {
+            resizeObserver.disconnect();
+            window.clearInterval(dayTimer);
+            window.removeEventListener("focus", refreshToday);
+            document.removeEventListener("visibilitychange", refreshToday);
+          });
+
+          loadPersistedState();
+
+          // 导入 / 导出 / 清除
+          function handleImportClick() {
+            if (importInput.value) {
+              importInput.value.click();
+            }
+          }
+
+          let importRequest = 0;
+
+          async function handleFileChange(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const request = ++importRequest;
+            event.target.value = "";
+            try {
+              const state = normalizeState(JSON.parse(await file.text()));
+              if (request !== importRequest) return;
+              storeState(state, true);
+              feedback.value = "数据已导入。";
+            } catch (err) {
+              if (request === importRequest) feedback.value = `导入失败。${err.message}`;
+            }
+          }
+
+          function exportData() {
+            try {
+              if (!hasData.value) return false;
+              const state = buildPersistedState();
+              const blob = new Blob([JSON.stringify(state, null, 2)], {
+                type: "application/json",
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              const dateStr = new Date().toISOString().slice(0, 10);
+              a.href = url;
+              a.download = `life-in-weeks-${dateStr}.json`;
+              document.body.appendChild(a);
+              try {
+                a.click();
+              } finally {
+                a.remove();
+                window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+              }
+              return true;
+            } catch (err) {
+              feedback.value = "导出失败，请重试。";
+              return false;
+            }
+          }
+
+          function openClearDialog() {
+            backupRequested.value = false;
+            clearFeedback.value = "";
+            clearDialog.value.showModal();
+          }
+
+          function closeClearDialog() {
+            dismissDialog(clearDialog.value);
+          }
+
+          function exportBeforeClear() {
+            backupRequested.value = exportData();
+            clearFeedback.value = backupRequested.value ? "请确认备份已下载，再清除本地数据。" : "备份导出失败，可以重试或取消。";
+          }
+
+          function clearData() {
+            try {
+              window.localStorage.removeItem(STORAGE_KEY);
+            } catch (err) {
+              clearFeedback.value = "无法清除本地数据，请检查浏览器的存储权限。";
+              return;
+            }
+            importRequest++;
+            window.location.reload();
+          }
+
+          return {
+            feedback,
+            editFeedback,
+            todayDate,
+            maxYears: LIMITS.maxYears,
+            updateWeeks,
+            updateYears,
+            loadExample,
+            jumpToCurrentWeek,
+            dateForEditing,
+            birthDate,
+            totalWeeks,
+            ageYears,
+            colsPerRow,
+            hasData,
+            gridWrapper,
+            weeks,
+            weekProgress,
+            gridStyle,
+            iconLayouts,
+            pinLeavingIcon,
+            layers,
+            annotations,
+            importInput,
+            editingLayer,
+            editingAnnotation,
+            layerDialog,
+            annotationDialog,
+            newLayerButton,
+            newAnnotationButton,
+            requestLayerClose,
+            requestAnnotationClose,
+            trapDialogFocus,
+            editingLayerIsNew,
+            editingAnnotationIsNew,
+            canDeleteLayer,
+            canDeleteAnnotation,
+            deleteLayer,
+            deleteAnnotation,
+            generateGrid,
+            getWeekCellClasses,
+            getWeekLayerColor,
+            getWeekAnnotations,
+            markedWeeks,
+            toggleLayer,
+            toggleAnnotation,
+            openLayerEdit,
+            closeLayerEdit,
+            saveLayerEdit,
+            addRange,
+            removeRange,
+            openAnnotationEdit,
+            closeAnnotationEdit,
+            saveAnnotationEdit,
+            addEvent,
+            removeEvent,
+            handleImportClick,
+            handleFileChange,
+            exportData,
+            clearDialog,
+            weekDialog,
+            previewIndex,
+            previewWeekIndex,
+            weekPreview,
+            selectedWeek,
+            previewWeek,
+            focusWeek,
+            navigateWeeks,
+            weekTabIndex,
+            openWeekDetails,
+            closeWeekDetails,
+            clearFeedback,
+            backupRequested,
+            openClearDialog,
+            closeClearDialog,
+            exportBeforeClear,
+            clearData,
+          };
+        },
+      }).mount("#app");
     </script>
   </body>
 </html>
-
